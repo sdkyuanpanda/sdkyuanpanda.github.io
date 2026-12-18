@@ -39,7 +39,9 @@ function renderRouteRedirectHtml(routePath) {
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Redirecting to ${displayDest}</title>
+    <title>Samuel Yuan</title>
+    <meta property="og:title" content="Samuel Yuan" />
+    <meta property="og:site_name" content="Samuel Yuan" />
     <link rel="canonical" href="${destUrl}" />
     <meta http-equiv="refresh" content="0; url=${destUrl}" />
     <script>
@@ -60,7 +62,7 @@ const notFoundHtml = `<!doctype html>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
-    <title>Redirecting to ${displayTarget}</title>
+    <title>Samuel Yuan</title>
     <noscript>
       <meta http-equiv="refresh" content="0; url=${targetBase}/" />
     </noscript>

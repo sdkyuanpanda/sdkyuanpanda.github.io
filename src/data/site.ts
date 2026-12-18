@@ -2,7 +2,7 @@
 
 export const SITE = {
   name: 'Samuel Yuan',
-  title: 'Samuel Yuan - Computer Science at MIT',
+  title: 'Samuel Yuan',
   description:
     'Samuel Yuan, MIT Computer Science student researching local language models, Fast Weight External Memory, and diffusion models for superconductors.',
 
