@@ -121,7 +121,6 @@ export const PHOTO_ORDER = {
     'IMG_9009.jpg',
     'IMG_9003.jpg',
     'IMG_9002.jpg',
-    'IMG_8993.PNG',
     'IMG_8760.jpg',
     'IMG_8742.jpg',
     'IMG_8716.jpg',
