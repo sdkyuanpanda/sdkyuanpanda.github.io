@@ -40,7 +40,9 @@ function renderRouteRedirectHtml(routePath) {
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Samuel Yuan</title>
+    <meta name="description" content="Samuel Yuan is a CS BS student at MIT. He likes local models and continual learning." />
     <meta property="og:title" content="Samuel Yuan" />
+    <meta property="og:description" content="Samuel Yuan is a CS BS student at MIT. He likes local models and continual learning." />
     <meta property="og:site_name" content="Samuel Yuan" />
     <link rel="canonical" href="${destUrl}" />
     <meta http-equiv="refresh" content="0; url=${destUrl}" />

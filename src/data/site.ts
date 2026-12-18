@@ -4,7 +4,7 @@ export const SITE = {
   name: 'Samuel Yuan',
   title: 'Samuel Yuan',
   description:
-    'Samuel Yuan, MIT Computer Science student researching local language models, Fast Weight External Memory, and diffusion models for superconductors.',
+    'Samuel Yuan is a CS BS student at MIT. He likes local models and continual learning.',
 
   // Canonical URL for SEO (<link rel="canonical">). Change this single value later if you move domains.
   canonicalBase: 'https://www.mit.edu/~sdkyuan',
