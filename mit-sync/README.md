@@ -30,6 +30,7 @@ find ~/www -type d -exec fs sa {} daemon.scripts rlidwk \;
 fs sa ~/.site-mirror daemon.scripts rlidwk
 
 # 3. Generate a random webhook secret in a private AFS folder (copy the printed value!)
+fs sa ~/Private daemon.scripts l
 fs sa ~/Private/mit-deploy system:anyuser none
 fs sa ~/Private/mit-deploy daemon.scripts rl
 openssl rand -hex 32 > ~/Private/mit-deploy/secret
