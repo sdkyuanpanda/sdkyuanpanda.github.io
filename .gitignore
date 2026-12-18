@@ -1,0 +1,17 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+dist-gh/
+.astro/
+
+# Environment
+.env
+.env.*
+
+# macOS
+.DS_Store
+
+# Auto-converted HEIC/HEIF photos
+src/assets/photos/.converted/

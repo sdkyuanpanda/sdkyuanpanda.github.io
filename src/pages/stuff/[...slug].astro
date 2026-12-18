@@ -1,0 +1,192 @@
+---
+import { getCollection, render } from 'astro:content';
+import 'katex/dist/katex.min.css';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import SiteFooter from '../../components/SiteFooter.astro';
+import { SITE, canonicalUrl, withBase } from '../../data/site';
+
+export async function getStaticPaths() {
+  const notes = await getCollection('notes', ({ data }) => !data.draft);
+  return notes.map((note) => ({
+    params: { slug: note.id },
+    props: { note },
+  }));
+}
+
+const { note } = Astro.props;
+const { Content } = await render(note);
+
+const formattedDate = note.data.pubDate.toLocaleDateString('en-US', {
+  year: 'numeric',
+  month: 'long',
+  day: 'numeric',
+  timeZone: 'UTC',
+});
+
+const canonicalBase = SITE.canonicalBase.replace(/\/$/, '');
+const personId = `${canonicalBase}/#person`;
+const canonical = canonicalUrl(`/stuff/${note.id}/`);
+const publishedIso = note.data.pubDate.toISOString();
+const modifiedIso = (note.data.updatedDate || note.data.pubDate).toISOString();
+const resolvedOgImage = note.data.ogImage
+  ? /^https?:\/\//i.test(note.data.ogImage)
+    ? note.data.ogImage
+    : canonicalUrl(note.data.ogImage)
+  : undefined;
+
+const articleJsonLd: Record<string, unknown>[] = [
+  {
+    '@type': 'BlogPosting',
+    '@id': `${canonical}#article`,
+    headline: note.data.title,
+    description: note.data.description,
+    datePublished: publishedIso,
+    dateModified: modifiedIso,
+    author: { '@id': personId },
+    publisher: { '@id': personId },
+    mainEntityOfPage: { '@type': 'WebPage', '@id': canonical },
+    url: canonical,
+    ...(resolvedOgImage ? { image: resolvedOgImage } : {}),
+    inLanguage: 'en-US',
+    ...(note.data.tags.length > 0 ? { keywords: note.data.tags } : {}),
+  },
+  {
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: `${canonicalBase}/` },
+      { '@type': 'ListItem', position: 2, name: 'Stuff', item: `${canonicalBase}/stuff/` },
+      { '@type': 'ListItem', position: 3, name: note.data.title, item: canonical },
+    ],
+  },
+];
+---
+
+<BaseLayout
+  pageClass="page-notes"
+  title={note.data.title}
+  heading={note.data.title}
+  description={note.data.description}
+  focusIndex={1}
+  ogType="article"
+  ogImage={resolvedOgImage}
+  ogImageAlt={note.data.title}
+  articleMeta={{
+    publishedTime: publishedIso,
+    modifiedTime: modifiedIso,
+    tags: note.data.tags,
+  }}
+  jsonLd={articleJsonLd}
+>
+  <main class="cell-span-4 main-col">
+    <article id="article-main">
+      <p class="article-meta">
+        <time datetime={note.data.pubDate.toISOString().slice(0, 10)}>{formattedDate}</time>
+        <a href={withBase('/stuff/')} class="action-pill">
+          <span class="arrow-glyph arrow-left" aria-hidden="true">&larr;</span> All stuff
+        </a>
+      </p>
+      <div class="prose" id="article-prose">
+        <Content />
+      </div>
+    </article>
+  </main>
+
+  <aside class="cell-span-2-right sidenotes-col" id="sidenotes-col" aria-label="Footnotes"></aside>
+
+  <SiteFooter slot="footer" />
+
+  <script>
+    const article = document.getElementById('article-main');
+    const prose = document.getElementById('article-prose');
+    const sidenotesCol = document.getElementById('sidenotes-col');
+
+    if (article && prose && sidenotesCol) {
+      const refs = Array.from(prose.querySelectorAll<HTMLAnchorElement>('a[data-footnote-ref]'));
+      const pairs: { ref: HTMLAnchorElement; note: HTMLDivElement }[] = [];
+
+      refs.forEach((ref, idx) => {
+        const href = ref.getAttribute('href') || '';
+        const targetId = href.startsWith('#') ? decodeURIComponent(href.slice(1)) : '';
+        const li = targetId ? document.getElementById(targetId) : null;
+        if (!li) return;
+
+        const clone = li.cloneNode(true) as HTMLLIElement;
+        clone.querySelectorAll('a[data-footnote-backref]').forEach((backref) => backref.remove());
+
+        const note = document.createElement('div');
+        note.className = 'sidenote';
+        note.dataset.snId = targetId;
+
+        const num = document.createElement('span');
+        num.className = 'sidenote-num';
+        num.textContent = (ref.textContent || String(idx + 1)).trim();
+        note.appendChild(num);
+
+        while (clone.firstChild) {
+          note.appendChild(clone.firstChild);
+        }
+
+        const activate = () => {
+          ref.classList.add('is-active');
+          note.classList.add('is-active');
+        };
+        const deactivate = () => {
+          ref.classList.remove('is-active');
+          note.classList.remove('is-active');
+        };
+
+        ref.addEventListener('mouseenter', activate);
+        ref.addEventListener('mouseleave', deactivate);
+        ref.addEventListener('focus', activate);
+        ref.addEventListener('blur', deactivate);
+        note.addEventListener('mouseenter', activate);
+        note.addEventListener('mouseleave', deactivate);
+
+        ref.addEventListener('click', (e) => {
+          if (window.innerWidth > 880) {
+            e.preventDefault();
+            activate();
+            setTimeout(deactivate, 1200);
+          }
+        });
+
+        sidenotesCol.appendChild(note);
+        pairs.push({ ref, note });
+      });
+
+      if (pairs.length > 0) {
+        article.classList.add('has-sidenotes');
+
+        const layoutSidenotes = () => {
+          if (window.innerWidth <= 880) {
+            sidenotesCol.style.minHeight = '';
+            return;
+          }
+          const colRect = sidenotesCol.getBoundingClientRect();
+          let prevBottom = -Infinity;
+
+          for (const { ref, note } of pairs) {
+            const refRect = ref.getBoundingClientRect();
+            const desiredTop = refRect.top - colRect.top;
+            const top = Math.max(0, desiredTop, prevBottom + 16);
+            note.style.top = `${Math.round(top)}px`;
+            prevBottom = top + note.offsetHeight;
+          }
+
+          if (prevBottom > 0) {
+            sidenotesCol.style.minHeight = `${Math.ceil(prevBottom)}px`;
+          }
+        };
+
+        layoutSidenotes();
+        window.addEventListener('resize', layoutSidenotes);
+        document.fonts?.ready.then(layoutSidenotes);
+        prose.querySelectorAll('img').forEach((img) => {
+          if (!img.complete) {
+            img.addEventListener('load', layoutSidenotes, { once: true });
+          }
+        });
+      }
+    }
+  </script>
+</BaseLayout>

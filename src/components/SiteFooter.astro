@@ -1,0 +1,35 @@
+---
+import { Image } from 'astro:assets';
+import pandaCutout from '../assets/panda-cutout.png';
+import { SITE } from '../data/site';
+
+interface Props {
+  showPanda?: boolean;
+}
+
+const { showPanda = false } = Astro.props;
+const year = new Date().getFullYear();
+---
+
+{
+  showPanda && (
+    <figure class="panda-peek">
+      <Image
+        src={pandaCutout}
+        alt="Panda peeking from the edge"
+        widths={[300, 500, 720]}
+        sizes="(max-width: 640px) 196px, 296px"
+        format="webp"
+        quality={86}
+        loading="lazy"
+        decoding="async"
+        class="panda-peek-img"
+      />
+    </figure>
+  )
+}
+
+<footer class="subpage-footer">
+  <span>{SITE.emailDisplay}</span>
+  <span>&copy; {`${year} ${SITE.name}`}</span>
+</footer>

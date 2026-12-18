@@ -1,0 +1,185 @@
+---
+import '../styles/global.css';
+import interVarUrl from '../assets/fonts/inter/InterVariable.ttf?url';
+import SiteHeader from '../components/SiteHeader.astro';
+import { SITE, canonicalUrl, withBase } from '../data/site';
+
+interface ArticleMeta {
+  publishedTime: string;
+  modifiedTime?: string;
+  tags?: string[];
+}
+
+interface Props {
+  title?: string;
+  heading?: string;
+  description?: string;
+  focusIndex?: number;
+  pageClass?: 'page-home' | 'page-notes' | 'page-photos';
+  currentPath?: string;
+  noindex?: boolean;
+  ogType?: 'website' | 'article' | 'profile';
+  ogImage?: string;
+  ogImageAlt?: string;
+  articleMeta?: ArticleMeta;
+  jsonLd?: Record<string, unknown>[];
+}
+
+const {
+  title = SITE.title,
+  heading = SITE.homeHeading,
+  description = SITE.description,
+  focusIndex = 0,
+  pageClass = 'page-home',
+  currentPath = Astro.url.pathname,
+  noindex = false,
+  ogType = 'website',
+  ogImage,
+  ogImageAlt,
+  articleMeta,
+  jsonLd = [],
+} = Astro.props;
+
+const fullTitle = title === SITE.title ? title : `${title} - ${SITE.name}`;
+const canonicalBase = SITE.canonicalBase.replace(/\/$/, '');
+const canonical = canonicalUrl(currentPath);
+// Keep shares text-only by default; to enable the saved Swiss OG card later, set:
+// const resolvedOgImage = ogImage || `${canonicalBase}/og-default.png`;
+const resolvedOgImage = ogImage;
+const resolvedOgImageAlt = ogImageAlt || SITE.name;
+const themeColor =
+  pageClass === 'page-notes' ? '#2b211a' : pageClass === 'page-photos' ? '#1c2e1e' : '#ffffff';
+
+const personId = `${canonicalBase}/#person`;
+const websiteId = `${canonicalBase}/#website`;
+
+const structuredGraph = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'Person',
+      '@id': personId,
+      name: SITE.name,
+      alternateName: ['S Yuan', 'sdkyuan'],
+      url: `${canonicalBase}/`,
+      description: SITE.description,
+      jobTitle: 'Computer Science Student',
+      affiliation: {
+        '@type': 'CollegeOrUniversity',
+        name: 'Massachusetts Institute of Technology',
+        sameAs: 'https://www.mit.edu/',
+      },
+      knowsAbout: [
+        'Computer Science',
+        'Machine Learning',
+        'Local Language Models',
+        'Fast Weight Memory',
+        'Diffusion Models',
+        'Model Quantization',
+      ],
+      sameAs: [...SITE.sameAs],
+    },
+    {
+      '@type': 'WebSite',
+      '@id': websiteId,
+      url: `${canonicalBase}/`,
+      name: SITE.name,
+      description: SITE.description,
+      inLanguage: 'en-US',
+      author: { '@id': personId },
+    },
+    ...jsonLd,
+  ],
+};
+
+const safeJsonLd = JSON.stringify(structuredGraph).replace(/</g, '\\u003c');
+---
+
+<!doctype html>
+<html lang="en" class={pageClass}>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content={themeColor} />
+
+    {noindex && <meta name="robots" content="noindex, follow" />}
+    {!noindex && <link rel="canonical" href={canonical} />}
+
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <meta name="author" content={SITE.name} />
+
+    <link rel="preload" href={interVarUrl} as="font" type="font/ttf" crossorigin />
+
+    {
+      !noindex && (
+        <>
+          <meta property="og:type" content={ogType} />
+          <meta property="og:locale" content="en_US" />
+          <meta property="og:site_name" content={SITE.name} />
+          <meta property="og:title" content={fullTitle} />
+          <meta property="og:description" content={description} />
+          <meta property="og:url" content={canonical} />
+          {resolvedOgImage && (
+            <>
+              <meta property="og:image" content={resolvedOgImage} />
+              <meta property="og:image:width" content="1200" />
+              <meta property="og:image:height" content="630" />
+              <meta property="og:image:alt" content={resolvedOgImageAlt} />
+            </>
+          )}
+
+          {ogType === 'profile' && (
+            <>
+              <meta property="profile:first_name" content="Samuel" />
+              <meta property="profile:last_name" content="Yuan" />
+              <meta property="profile:username" content="sdkyuan" />
+            </>
+          )}
+
+          {ogType === 'article' && articleMeta && (
+            <>
+              <meta property="article:published_time" content={articleMeta.publishedTime} />
+              {articleMeta.modifiedTime && (
+                <meta property="article:modified_time" content={articleMeta.modifiedTime} />
+              )}
+              <meta property="article:author" content={`${canonicalBase}/`} />
+              {articleMeta.tags?.map((tag) => (
+                <meta property="article:tag" content={tag} />
+              ))}
+            </>
+          )}
+
+          <meta name="twitter:card" content={resolvedOgImage ? 'summary_large_image' : 'summary'} />
+          <meta name="twitter:title" content={fullTitle} />
+          <meta name="twitter:description" content={description} />
+          {resolvedOgImage && (
+            <>
+              <meta name="twitter:image" content={resolvedOgImage} />
+              <meta name="twitter:image:alt" content={resolvedOgImageAlt} />
+            </>
+          )}
+        </>
+      )
+    }
+
+    <link rel="icon" type="image/svg+xml" href={withBase('/favicon.svg')} />
+    <link rel="alternate icon" href={withBase('/favicon.ico')} />
+    <link rel="sitemap" href={withBase('/sitemap-index.xml')} />
+    <link
+      rel="alternate"
+      type="application/rss+xml"
+      title={`${SITE.name} Stuff`}
+      href={`${canonicalBase}/rss.xml`}
+    />
+
+    {!noindex && <script type="application/ld+json" set:html={safeJsonLd} />}
+  </head>
+  <body>
+    <div class="r-grid">
+      <SiteHeader heading={heading} focusIndex={focusIndex} currentPath={currentPath} />
+      <slot />
+    </div>
+    <slot name="footer" />
+  </body>
+</html>

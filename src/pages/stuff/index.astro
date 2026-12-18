@@ -1,0 +1,77 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import SiteFooter from '../../components/SiteFooter.astro';
+import { SITE, withBase } from '../../data/site';
+
+const publishedNotes = (await getCollection('notes', ({ data }) => !data.draft)).sort(
+  (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
+);
+
+function formatDate(date: Date): string {
+  return date.toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
+}
+
+const canonicalBase = SITE.canonicalBase.replace(/\/$/, '');
+const stuffDescription =
+  'Notes, technical posts, and experiments by Samuel Yuan on local language models, quantization, and machine learning.';
+
+const stuffJsonLd: Record<string, unknown>[] = [
+  {
+    '@type': 'CollectionPage',
+    '@id': `${canonicalBase}/stuff/#collection`,
+    url: `${canonicalBase}/stuff/`,
+    name: 'Stuff',
+    description: stuffDescription,
+    isPartOf: { '@id': `${canonicalBase}/#website` },
+    author: { '@id': `${canonicalBase}/#person` },
+  },
+  {
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: `${canonicalBase}/` },
+      { '@type': 'ListItem', position: 2, name: 'Stuff', item: `${canonicalBase}/stuff/` },
+    ],
+  },
+];
+---
+
+<BaseLayout
+  pageClass="page-notes"
+  title="Stuff"
+  heading="Stuff"
+  description={stuffDescription}
+  focusIndex={1}
+  ogType="website"
+  jsonLd={stuffJsonLd}
+>
+  <main class="cell-span-4 main-col">
+    <h2 class="sr-only">All Stuff</h2>
+    {
+      publishedNotes.length === 0 ? (
+        <p class="notes-empty">Coming soon.</p>
+      ) : (
+        publishedNotes.map((note) => (
+          <div class="note-item">
+            <h3>
+              <a href={withBase(`/stuff/${note.id}/`)}>{note.data.title}</a>
+            </h3>
+            <p class="note-excerpt">
+              {note.data.description}{' '}
+              <time datetime={note.data.pubDate.toISOString().slice(0, 10)}>
+                {formatDate(note.data.pubDate)}
+              </time>
+            </p>
+          </div>
+        ))
+      )
+    }
+  </main>
+
+  <SiteFooter slot="footer" />
+</BaseLayout>

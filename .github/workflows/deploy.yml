@@ -1,0 +1,114 @@
+name: Build & Deploy (GitHub Pages + MIT Athena)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  REDIRECT_GH_TO_MIT: 'true'
+  MIT_TARGET_URL: 'https://www.mit.edu/~sdkyuan'
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: site-deploy
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Cache converted HEIC photos and Astro image cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            src/assets/photos/.converted
+            node_modules/.astro
+          key: astro-photos-${{ runner.os }}-${{ hashFiles('src/assets/photos/**', 'scripts/prepare-photos.mjs') }}
+          restore-keys: |
+            astro-photos-${{ runner.os }}-
+
+      # 1) Always build for MIT Athena (base: "/~sdkyuan")
+      - name: Build MIT Athena bundle
+        run: npm run build:mit
+
+      # 2) Push compiled static MIT bundle to single-commit orphan branch `mit-deploy`
+      - name: Publish MIT static bundle to mit-deploy branch
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd dist
+          git init -b mit-deploy
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "MIT build from ${GITHUB_SHA:0:7}"
+          git push --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" mit-deploy
+
+      # 3) Trigger instant pull on scripts.mit.edu (runs automatically once secrets are set)
+      - name: Trigger instant MIT scripts.mit.edu sync
+        env:
+          WEBHOOK_URL: ${{ secrets.MIT_DEPLOY_WEBHOOK_URL }}
+          WEBHOOK_SECRET: ${{ secrets.MIT_DEPLOY_SECRET }}
+        run: |
+          if [ -z "$WEBHOOK_URL" ] || [ -z "$WEBHOOK_SECRET" ]; then
+            echo "MIT_DEPLOY_WEBHOOK_URL or MIT_DEPLOY_SECRET not configured yet; skipping instant webhook."
+            echo "See mit-sync/README.md to enable instant sync to https://www.mit.edu/~sdkyuan/"
+            exit 0
+          fi
+
+          PAYLOAD="{\"ref\":\"mit-deploy\",\"sha\":\"${GITHUB_SHA}\",\"ts\":$(date +%s)}"
+          SIG=$(printf '%s' "$PAYLOAD" | openssl dgst -sha256 -hmac "$WEBHOOK_SECRET" | sed 's/^.* //')
+
+          curl --fail-with-body --silent --show-error -X POST "$WEBHOOK_URL" \
+            -H "Content-Type: application/json" \
+            -H "X-Deploy-Signature: sha256=${SIG}" \
+            -d "$PAYLOAD"
+
+      # 4) Prepare GitHub Pages bundle (instant redirect stub when REDIRECT_GH_TO_MIT == 'true',
+      #    or full Astro build when flipped to 'false')
+      - name: Generate GitHub Pages -> MIT redirect stub
+        if: ${{ env.REDIRECT_GH_TO_MIT == 'true' }}
+        run: node scripts/generate-gh-redirect.mjs dist-gh
+
+      - name: Build full GitHub Pages bundle
+        if: ${{ env.REDIRECT_GH_TO_MIT != 'true' }}
+        run: |
+          rm -rf dist dist-gh
+          npm run build:gh
+          mv dist dist-gh
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./dist-gh
+
+  deploy-pages:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

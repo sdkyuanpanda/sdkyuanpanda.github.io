@@ -1,0 +1,174 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import SiteFooter from '../components/SiteFooter.astro';
+import { SITE, withBase } from '../data/site';
+import { PUBLICATIONS } from '../data/publications';
+
+const publishedNotes = (await getCollection('notes', ({ data }) => !data.draft)).sort(
+  (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
+);
+
+function formatDate(date: Date): string {
+  return date.toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  });
+}
+
+const canonicalBase = SITE.canonicalBase.replace(/\/$/, '');
+const personId = `${canonicalBase}/#person`;
+
+const homeJsonLd: Record<string, unknown>[] = [
+  {
+    '@type': 'ProfilePage',
+    '@id': `${canonicalBase}/#profilepage`,
+    url: `${canonicalBase}/`,
+    name: SITE.title,
+    mainEntity: { '@id': personId },
+  },
+  ...PUBLICATIONS.map((pub, idx) => {
+    const identifiers: Record<string, string>[] = [];
+    if (pub.doi) {
+      identifiers.push({ '@type': 'PropertyValue', propertyID: 'DOI', value: pub.doi });
+    }
+    if (pub.arxivId) {
+      identifiers.push({ '@type': 'PropertyValue', propertyID: 'arXiv', value: pub.arxivId });
+    }
+    return {
+      '@type': 'ScholarlyArticle',
+      '@id': `${canonicalBase}/#publication-${idx + 1}`,
+      headline: pub.title,
+      name: pub.title,
+      ...(pub.isoDate ? { datePublished: pub.isoDate } : {}),
+      url: pub.links[0]?.href,
+      ...(pub.sameAs && pub.sameAs.length > 0 ? { sameAs: pub.sameAs } : {}),
+      ...(identifiers.length === 1
+        ? { identifier: identifiers[0] }
+        : identifiers.length > 1
+          ? { identifier: identifiers }
+          : {}),
+      isPartOf: {
+        '@type': 'Periodical',
+        name: pub.venue,
+      },
+      ...(pub.publisher
+        ? { publisher: { '@type': 'Organization', name: pub.publisher } }
+        : {}),
+      author: pub.authors.map((a) =>
+        a.isSelf ? { '@id': personId } : { '@type': 'Person', name: a.name }
+      ),
+      ...(pub.codeRepo
+        ? {
+            mentions: {
+              '@type': 'SoftwareSourceCode',
+              name: pub.codeName || pub.title,
+              codeRepository: pub.codeRepo,
+            },
+          }
+        : {}),
+    };
+  }),
+];
+---
+
+<BaseLayout pageClass="page-home" ogType="profile" jsonLd={homeJsonLd}>
+  <!-- Left main column (cols 1-4): Publications, Notes, Other stuff -->
+  <main class="home-main">
+    <h2>
+      <a
+        href="https://scholar.google.com/citations?user=8RGyM2cAAAAJ&hl=en"
+        target="_blank"
+        rel="me noopener noreferrer"
+      >
+        Publications &amp; Preprints
+      </a>
+    </h2>
+
+    {
+      PUBLICATIONS.map((pub) => (
+        <div class="pub-item">
+          <h3>
+            <a href={pub.links[0]?.href} target="_blank" rel="noopener noreferrer">
+              {pub.title}
+            </a>
+          </h3>
+          <p
+            class="pub-authors"
+            set:html={pub.authors
+              .map((a) => {
+                const label = `${a.name}${a.equalContrib ? '*' : ''}`;
+                return a.isSelf ? `<span class="author-self">${label}</span>` : label;
+              })
+              .join(', ')}
+          />
+          <p class="pub-venue">
+            <span class="pub-venue-name">{pub.venue}</span>, {pub.date}
+          </p>
+          <div class="pub-links">
+            {pub.links.map((link) => (
+              <a href={link.href} target="_blank" rel="noopener noreferrer">
+                {link.label} <span class="arrow-glyph" aria-hidden="true">&rarr;</span>
+              </a>
+            ))}
+          </div>
+        </div>
+      ))
+    }
+
+    <p class="equal-note">*denotes equal contribution</p>
+
+    <h2 class="section-gap">
+      <a href={withBase('/stuff/')}>Latest Stuff</a>
+    </h2>
+
+    {
+      publishedNotes.length === 0 ? (
+        <p class="notes-empty">Coming soon.</p>
+      ) : (
+        publishedNotes.slice(0, 5).map((note) => (
+          <div class="note-item">
+            <h3>
+              <a href={withBase(`/stuff/${note.id}/`)}>{note.data.title}</a>
+            </h3>
+            <p class="note-excerpt">
+              {note.data.description}{' '}
+              <time datetime={note.data.pubDate.toISOString().slice(0, 10)}>
+                {formatDate(note.data.pubDate)}
+              </time>
+            </p>
+          </div>
+        ))
+      )
+    }
+
+    <h2 class="section-gap">Other Stuff</h2>
+
+    <div class="quick-links">
+      {
+        SITE.otherLinks.map((item) => (
+          <a
+            href={item.internal ? withBase(item.href) : item.href}
+            target={item.internal ? undefined : '_blank'}
+            rel={item.internal ? undefined : 'me noopener noreferrer'}
+          >
+            <span>{item.label}</span>
+            <span class="arrow-glyph" aria-hidden="true">&rarr;</span>
+          </a>
+        ))
+      }
+    </div>
+
+    <p class="site-credit">
+      This site's design is <s>copied from</s> inspired by <a href="https://rsms.me/" target="_blank" rel="noopener noreferrer" class="inline-link">rsms.me</a>!
+    </p>
+  </main>
+
+  <!-- Right rail (cols 5-6): short personal intro aligned under menu -->
+  <aside class="intro">
+    <p>{SITE.bioLead}</p>
+  </aside>
+
+  <SiteFooter slot="footer" showPanda={true} />
+</BaseLayout>

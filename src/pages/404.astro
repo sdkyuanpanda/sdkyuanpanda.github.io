@@ -1,0 +1,33 @@
+---
+import { Image } from 'astro:assets';
+import pandaCutout from '../assets/panda-cutout.png';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import SiteFooter from '../components/SiteFooter.astro';
+import { withBase } from '../data/site';
+---
+
+<BaseLayout pageClass="page-home" title="404" heading="404" description="Page not found." noindex={true}>
+  <main class="cell-span-4 main-col">
+    <p class="not-found-copy">This panda couldn't find that page!</p>
+    <p class="not-found-action">
+      <a href={withBase('/')} class="action-pill">
+        Back home <span class="arrow-glyph" aria-hidden="true">&rarr;</span>
+      </a>
+    </p>
+    <figure class="panda-404-left">
+      <Image
+        src={pandaCutout}
+        alt="Giant panda peeking from the left edge"
+        widths={[420, 720, 1000]}
+        sizes="(max-width: 880px) 68vw, 480px"
+        format="webp"
+        quality={86}
+        loading="eager"
+        decoding="async"
+        class="panda-404-img"
+      />
+    </figure>
+  </main>
+
+  <SiteFooter slot="footer" />
+</BaseLayout>

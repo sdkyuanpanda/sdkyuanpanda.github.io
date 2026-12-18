@@ -1,0 +1,52 @@
+---
+import { SITE, withBase } from '../data/site';
+
+interface Props {
+  heading: string;
+  focusIndex?: number;
+  currentPath: string;
+}
+
+const { heading, focusIndex = 0, currentPath } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const strippedPath =
+  base && (currentPath === base || currentPath.startsWith(`${base}/`))
+    ? currentPath.slice(base.length) || '/'
+    : currentPath;
+const isHome = strippedPath === '/' || strippedPath === '';
+---
+
+<header class="header-title">
+  <h1>{heading}</h1>
+</header>
+
+<nav class="menu" aria-label="Primary">
+  <div class:list={[`focus${focusIndex}`]}>
+    <a
+      href={withBase('/')}
+      aria-label="Home"
+      title="Home"
+      aria-current={isHome ? 'page' : undefined}
+    >&#x25CF;</a>
+    {
+      SITE.navLinks.map((item) => {
+        const href = item.internal ? withBase(item.href) : item.href;
+        const isActive =
+          item.internal &&
+          (strippedPath === item.href ||
+            (item.href !== '/' && strippedPath.startsWith(item.href)));
+        return (
+          <a
+            href={href}
+            class:list={[{ 'is-active': isActive }]}
+            aria-current={isActive ? 'page' : undefined}
+            target={item.internal ? undefined : '_blank'}
+            rel={item.internal ? undefined : 'me noopener noreferrer'}
+          >
+            {item.label}
+          </a>
+        );
+      })
+    }
+  </div>
+</nav>
