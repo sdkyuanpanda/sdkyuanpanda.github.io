@@ -14,20 +14,21 @@ import { withBase } from '../data/site';
         Back home <span class="arrow-glyph" aria-hidden="true">&rarr;</span>
       </a>
     </p>
-    <figure class="panda-404-left">
-      <Image
-        src={pandaCutout}
-        alt="Giant panda peeking from the left edge"
-        widths={[420, 720, 1000]}
-        sizes="(max-width: 880px) 68vw, 480px"
-        format="webp"
-        quality={86}
-        loading="eager"
-        decoding="async"
-        class="panda-404-img"
-      />
-    </figure>
   </main>
+
+  <figure slot="footer" class="panda-404-left">
+    <Image
+      src={pandaCutout}
+      alt="Giant panda peeking from the left edge"
+      widths={[420, 720, 1000]}
+      sizes="(max-width: 880px) 68vw, 480px"
+      format="webp"
+      quality={86}
+      loading="eager"
+      decoding="async"
+      class="panda-404-img"
+    />
+  </figure>
 
   <SiteFooter slot="footer" />
 </BaseLayout>

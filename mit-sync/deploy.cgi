@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
 Instant GitHub Actions -> MIT Athena ~/www sync webhook for scripts.mit.edu.
+Compatible with Python 3.3+ (scripts.mit.edu runs Python 3.3.2).
 Install at ~/web_scripts/deploy.cgi (chmod 755).
 See mit-sync/README.md for full setup instructions.
 """
@@ -22,12 +23,30 @@ MIRROR_DIR = os.path.join(HOME, ".site-mirror")
 WWW_DIR = os.path.join(HOME, "www")
 
 
-def respond(status: str, body: dict):
-    print(f"Status: {status}")
-    print("Content-Type: application/json")
-    print()
-    print(json.dumps(body))
+def respond(status, body):
+    sys.stdout.write("Status: {0}\r\n".format(status))
+    sys.stdout.write("Content-Type: application/json\r\n\r\n")
+    sys.stdout.write(json.dumps(body) + "\n")
+    sys.stdout.flush()
     sys.exit(0)
+
+
+def run_cmd(args, cwd=None):
+    proc = subprocess.Popen(
+        args,
+        cwd=cwd,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    stdout, stderr = proc.communicate()
+    if proc.returncode != 0:
+        err_text = stderr.decode("utf-8", "replace")
+        raise RuntimeError(
+            "Command {0} failed ({1}): {2}".format(
+                " ".join(args), proc.returncode, err_text[-500:]
+            )
+        )
+    return stdout.decode("utf-8", "replace")
 
 
 def main():
@@ -40,7 +59,11 @@ def main():
     except OSError:
         respond("500 Internal Server Error", {"error": "Secret file missing"})
 
-    length = int(os.environ.get("CONTENT_LENGTH") or "0")
+    try:
+        length = int(os.environ.get("CONTENT_LENGTH") or "0")
+    except ValueError:
+        length = 0
+
     if length <= 0 or length > 16384:
         respond("400 Bad Request", {"error": "Invalid content length"})
 
@@ -48,7 +71,7 @@ def main():
     sig_header = os.environ.get("HTTP_X_DEPLOY_SIGNATURE", "")
     expected = "sha256=" + hmac.new(secret, raw_body, hashlib.sha256).hexdigest()
 
-    if not hmac.compare_digest(sig_header, expected):
+    if not hmac.compare_digest(sig_header.encode("utf-8"), expected.encode("utf-8")):
         respond("403 Forbidden", {"error": "Invalid signature"})
 
     try:
@@ -63,44 +86,43 @@ def main():
 
     try:
         if not os.path.isdir(os.path.join(MIRROR_DIR, ".git")):
-            subprocess.run(
-                ["git", "-c", "safe.directory=*", "clone", "--depth", "1", "--branch", BRANCH, REPO_URL, MIRROR_DIR],
-                check=True,
-                capture_output=True,
-                text=True,
+            run_cmd(
+                [
+                    "git",
+                    "-c",
+                    "safe.directory=*",
+                    "clone",
+                    "--depth",
+                    "1",
+                    "--branch",
+                    BRANCH,
+                    REPO_URL,
+                    MIRROR_DIR,
+                ]
             )
         else:
-            subprocess.run(
-                ["git", "-c", "safe.directory=*", "-C", MIRROR_DIR, "fetch", "--depth", "1", "origin", BRANCH],
-                check=True,
-                capture_output=True,
-                text=True,
+            run_cmd(
+                ["git", "-c", "safe.directory=*", "fetch", "--depth", "1", "origin", BRANCH],
+                cwd=MIRROR_DIR,
             )
-            subprocess.run(
-                ["git", "-c", "safe.directory=*", "-C", MIRROR_DIR, "reset", "--hard", f"origin/{BRANCH}"],
-                check=True,
-                capture_output=True,
-                text=True,
+            run_cmd(
+                ["git", "-c", "safe.directory=*", "reset", "--hard", "origin/" + BRANCH],
+                cwd=MIRROR_DIR,
             )
-            subprocess.run(
-                ["git", "-c", "safe.directory=*", "-C", MIRROR_DIR, "clean", "-fdx"],
-                check=True,
-                capture_output=True,
-                text=True,
+            run_cmd(
+                ["git", "-c", "safe.directory=*", "clean", "-fdx"],
+                cwd=MIRROR_DIR,
             )
 
         # Sync clean static files into ~/www without exposing .git
         # (-rt instead of -a avoids spurious exit-23 perm/group warnings on AFS)
-        subprocess.run(
-            ["rsync", "-rt", "--delete", "--exclude=.git", f"{MIRROR_DIR}/", f"{WWW_DIR}/"],
-            check=True,
-            capture_output=True,
-            text=True,
+        run_cmd(
+            ["rsync", "-rt", "--delete", "--exclude=.git", MIRROR_DIR + "/", WWW_DIR + "/"]
         )
-    except subprocess.CalledProcessError as exc:
+    except Exception as exc:
         respond(
             "500 Internal Server Error",
-            {"error": "Sync failed", "stderr": (exc.stderr or "")[-500:]},
+            {"error": "Sync failed", "detail": str(exc)[-500:]},
         )
 
     respond("200 OK", {"status": "synced", "sha": payload.get("sha", "")})

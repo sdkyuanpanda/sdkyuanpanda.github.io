@@ -1,6 +1,6 @@
 ---
 import '../styles/global.css';
-import interVarUrl from '../assets/fonts/inter/InterVariable.ttf?url';
+import interVarUrl from '../assets/fonts/inter/InterVariable.woff2?url';
 import SiteHeader from '../components/SiteHeader.astro';
 import { SITE, canonicalUrl, withBase } from '../data/site';
 
@@ -109,7 +109,7 @@ const safeJsonLd = JSON.stringify(structuredGraph).replace(/</g, '\\u003c');
     <meta name="description" content={description} />
     <meta name="author" content={SITE.name} />
 
-    <link rel="preload" href={interVarUrl} as="font" type="font/ttf" crossorigin />
+    <link rel="preload" href={interVarUrl} as="font" type="font/woff2" crossorigin />
 
     {
       !noindex && (

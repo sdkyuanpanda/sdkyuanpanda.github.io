@@ -73,13 +73,35 @@ jobs:
             exit 0
           fi
 
-          PAYLOAD="{\"ref\":\"mit-deploy\",\"sha\":\"${GITHUB_SHA}\",\"ts\":$(date +%s)}"
-          SIG=$(printf '%s' "$PAYLOAD" | openssl dgst -sha256 -hmac "$WEBHOOK_SECRET" | sed 's/^.* //')
-
-          curl --fail-with-body --silent --show-error -X POST "$WEBHOOK_URL" \
-            -H "Content-Type: application/json" \
-            -H "X-Deploy-Signature: sha256=${SIG}" \
-            -d "$PAYLOAD"
+          # Uses Node 22 built-in fetch (bundles Mozilla NSS roots, including InCommon/emSign used by MIT)
+          node -e '
+            const crypto = require("node:crypto");
+            (async () => {
+              const payload = JSON.stringify({
+                ref: "mit-deploy",
+                sha: process.env.GITHUB_SHA || "",
+                ts: Math.floor(Date.now() / 1000),
+              });
+              const sig = crypto
+                .createHmac("sha256", process.env.WEBHOOK_SECRET.trim())
+                .update(payload)
+                .digest("hex");
+              const res = await fetch(process.env.WEBHOOK_URL, {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  "X-Deploy-Signature": `sha256=${sig}`,
+                },
+                body: payload,
+              });
+              const text = await res.text();
+              console.log(`HTTP ${res.status}: ${text}`);
+              if (!res.ok) process.exit(1);
+            })().catch((err) => {
+              console.error(err);
+              process.exit(1);
+            });
+          '
 
       # 4) Prepare GitHub Pages bundle (instant redirect stub when REDIRECT_GH_TO_MIT == 'true',
       #    or full Astro build when flipped to 'false')
