@@ -35,7 +35,6 @@ export const PUBLICATIONS: Publication[] = [
     sameAs: ['https://www.alphaxiv.org/abs/2612.27029'],
     links: [
       { label: 'arXiv', href: 'https://arxiv.org/abs/2612.27029' },
-      { label: 'alphaXiv', href: 'https://www.alphaxiv.org/abs/2612.27029' },
       { label: 'code', href: 'https://github.com/sdkyuanpanda/FWEM' },
     ],
   },
