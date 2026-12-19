@@ -48,18 +48,32 @@ jobs:
       - name: Build MIT Athena bundle
         run: npm run build:mit
 
-      # 2) Push compiled static MIT bundle to single-commit orphan branch `mit-deploy`
+      # 2) Push compiled static MIT bundle incrementally to `mit-deploy` branch
+      #    (avoids re-downloading unchanged photos on scripts.mit.edu!)
       - name: Publish MIT static bundle to mit-deploy branch
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          cd dist
-          git init -b mit-deploy
+          REMOTE="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          rm -rf /tmp/mit-deploy-repo
+          if git clone --depth 1 --branch mit-deploy "$REMOTE" /tmp/mit-deploy-repo 2>/dev/null; then
+            echo "Cloned existing mit-deploy branch for incremental update."
+          else
+            mkdir -p /tmp/mit-deploy-repo
+            git -C /tmp/mit-deploy-repo init -b mit-deploy
+            git -C /tmp/mit-deploy-repo remote add origin "$REMOTE"
+          fi
+          rsync -a --delete --exclude='.git' dist/ /tmp/mit-deploy-repo/
+          cd /tmp/mit-deploy-repo
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -m "MIT build from ${GITHUB_SHA:0:7}"
-          git push --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" mit-deploy
+          if git diff --cached --quiet; then
+            echo "No file changes in MIT bundle."
+          else
+            git commit -m "MIT build from ${GITHUB_SHA:0:7}"
+            git push origin mit-deploy
+          fi
 
       # 3) Trigger instant pull on scripts.mit.edu (runs automatically once secrets are set)
       - name: Trigger instant MIT scripts.mit.edu sync
@@ -74,13 +88,14 @@ jobs:
           fi
 
           # Uses Node 22 built-in https (bundles Mozilla NSS roots, including InCommon/emSign used by MIT)
-          # with generous 120s timeout and 3 retries for occasional scripts.mit.edu load-balancer hiccups.
+          # with fast 15s connect timeout, 90s response timeout, and 3 retries.
           node -e '
             const crypto = require("node:crypto");
             const https = require("node:https");
 
             function postOnce(urlStr, secret, sha) {
               return new Promise((resolve, reject) => {
+                const started = Date.now();
                 const payload = JSON.stringify({
                   ref: "mit-deploy",
                   sha,
@@ -91,12 +106,12 @@ jobs:
                   .update(payload)
                   .digest("hex");
                 const url = new URL(urlStr);
+                let connected = false;
                 const req = https.request(
                   url,
                   {
                     method: "POST",
                     family: 4,
-                    timeout: 120000,
                     headers: {
                       "Content-Type": "application/json",
                       "Content-Length": Buffer.byteLength(payload),
@@ -106,10 +121,27 @@ jobs:
                   (res) => {
                     let body = "";
                     res.on("data", (c) => (body += c));
-                    res.on("end", () => resolve({ status: res.statusCode, body }));
+                    res.on("end", () =>
+                      resolve({ status: res.statusCode, body, ms: Date.now() - started })
+                    );
                   }
                 );
-                req.on("timeout", () => req.destroy(new Error("Request timed out (120s)")));
+                const connectTimer = setTimeout(() => {
+                  if (!connected) req.destroy(new Error("TCP/TLS connect timed out (15s)"));
+                }, 15000);
+                const totalTimer = setTimeout(() => {
+                  req.destroy(new Error("Webhook response timed out (90s)"));
+                }, 90000);
+                req.on("socket", (socket) => {
+                  socket.on("secureConnect", () => {
+                    connected = true;
+                    clearTimeout(connectTimer);
+                  });
+                });
+                req.on("close", () => {
+                  clearTimeout(connectTimer);
+                  clearTimeout(totalTimer);
+                });
                 req.on("error", reject);
                 req.write(payload);
                 req.end();
@@ -125,7 +157,7 @@ jobs:
                     process.env.WEBHOOK_SECRET,
                     process.env.GITHUB_SHA || ""
                   );
-                  console.log(`Attempt ${attempt}: HTTP ${res.status}: ${res.body}`);
+                  console.log(`Attempt ${attempt} (${res.ms}ms): HTTP ${res.status}: ${res.body}`);
                   if (res.status >= 200 && res.status < 300) process.exit(0);
                   lastErr = new Error(`HTTP ${res.status}: ${res.body}`);
                   if (res.status >= 400 && res.status < 500) break;
