@@ -17,4 +17,4 @@ At its core, the question of open weights is a question about free speech. A mod
 Right now, the biggest problem open-weight faces is outreach. The organizations advocating for freedom are less calculating than the "safety" ones.[^1] And many people do not realize how crucial the issue of open weights is: Who ultimately controls intelligence is likely one of the most important questions of our time. A pluralistic and local-first future is the only democratic path forward. There is an uphill road ahead.
 
 
-[^1]: It's also unfortunate that Jensen, one of the largest advocates for open weights, has indulged in dumb behavior that has stained his reputation. But he likely only sees it as a path to commoditize models for his business anyways. If local models ever threaten his NVLs, his support might waver lol
+[^1]: It's also unfortunate that Jensen, one of the largest advocates for open weights, has indulged in bad behavior that has stained his reputation. But he potentially only sees it as a path to commoditize models for his business anyways. If local models ever threaten his NVLs, his support might waver lol

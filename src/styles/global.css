@@ -557,8 +557,9 @@ a.inline-link,
   color: var(--ink);
   text-decoration: underline;
   text-decoration-color: var(--accent);
-  text-underline-offset: 3px;
+  text-underline-offset: 0.34em;
   text-decoration-thickness: 1.5px;
+  text-decoration-skip-ink: none;
   transition:
     color 150ms ease,
     text-decoration-thickness 150ms ease,
@@ -803,8 +804,9 @@ html.page-notes .prose blockquote {
   color: inherit;
   text-decoration: underline;
   text-decoration-color: var(--accent);
-  text-underline-offset: 2px;
+  text-underline-offset: 0.34em;
   text-decoration-thickness: 1.5px;
+  text-decoration-skip-ink: none;
 }
 
 .sidenote a[href]:hover {
