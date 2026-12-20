@@ -36,6 +36,7 @@ export const PUBLICATIONS: Publication[] = [
     links: [
       { label: 'arXiv', href: 'https://arxiv.org/abs/2612.27029' },
       { label: 'code', href: 'https://github.com/sdkyuanpanda/FWEM' },
+      { label: 'weights', href: 'https://huggingface.co/sdkyuan/FWEM-Qwen3.5-4B-v1' },
     ],
   },
   {
